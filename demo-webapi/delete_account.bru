@@ -1,0 +1,15 @@
+meta {
+  name: delete_account
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/accounts/1
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
