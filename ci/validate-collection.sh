@@ -4,7 +4,7 @@ set -euo pipefail
 fail=0
 SKIP='^(environments|ci|node_modules|reports)$'
 
-services=$(find . -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n' | grep -Ev "$SKIP" | sort)
+services=$(find . -mindepth 1 -maxdepth 1 -type d ! -name '.*' | sed 's|^\./||' | grep -Ev "$SKIP" | sort)
 
 for d in $services; do
   # every service folder needs a CODEOWNERS entry
