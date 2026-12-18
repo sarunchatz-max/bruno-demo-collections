@@ -17,10 +17,10 @@ jobs:
     env:
       BRUNO_BASE_URL: ${{ vars.BRUNO_BASE_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm install -g @usebruno/cli
@@ -47,7 +47,7 @@ jobs:
             bru run "$d" -r --env ci --reporter-junit "reports/$d.xml" || rc=1
           done
           exit $rc
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: bruno-junit
