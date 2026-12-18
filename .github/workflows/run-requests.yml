@@ -1,0 +1,55 @@
+name: run-requests
+
+# Runs Bruno requests for the service folders that changed (everything on schedule or when shared files change).
+# Needs a reachable API: set repository variable BRUNO_BASE_URL (and secrets if auth is added). Skipped otherwise.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 20 * * *"   # nightly drift check (UTC)
+
+jobs:
+  run:
+    if: ${{ vars.BRUNO_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    env:
+      BRUNO_BASE_URL: ${{ vars.BRUNO_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @usebruno/cli
+      - name: Run changed services
+        run: |
+          set -u
+          SKIP='^(environments|ci|node_modules|reports)$'
+          ALL=$(find . -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n' | grep -Ev "$SKIP" | sort)
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ "${{ github.event_name }}" = "schedule" ] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            TARGETS="$ALL"
+          else
+            CHANGED=$(git diff --name-only "$BASE" HEAD)
+            if echo "$CHANGED" | grep -Eq '^(environments/|collection\.bru|bruno\.json|ci/)'; then
+              TARGETS="$ALL"
+            else
+              TARGETS=$(echo "$CHANGED" | cut -d/ -f1 | sort -u | grep -Fx "$ALL" || true)
+            fi
+          fi
+          [ -z "$TARGETS" ] && { echo "No service folders changed."; exit 0; }
+          mkdir -p reports; rc=0
+          for d in $TARGETS; do
+            echo "=== $d ==="
+            bru run "$d" -r --env ci --reporter-junit "reports/$d.xml" || rc=1
+          done
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bruno-junit
+          path: reports/
+          if-no-files-found: ignore

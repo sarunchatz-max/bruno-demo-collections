@@ -1,0 +1,11 @@
+# GitHub CODEOWNERS. Enable: Settings > Branches > rule for main > "Require review from Code Owners".
+# Every service folder needs an entry; ci/validate-collection.sh enforces it.
+# (GitHub has no [Section] syntax, unlike GitLab.)
+
+/environments/        @sarunchatz-max
+/bruno.json           @sarunchatz-max
+/ci/                  @sarunchatz-max
+/.github/             @sarunchatz-max
+/CODEOWNERS           @sarunchatz-max
+
+/demo-webapi/         @sarunchatz-max
