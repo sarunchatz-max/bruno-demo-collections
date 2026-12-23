@@ -2,7 +2,8 @@
 # Check that every operationId in an OpenAPI spec has a matching Bruno request.
 # Usage: check-bruno-coverage.sh <openapi.json> <bruno-service-dir> [baseline-file]
 #
-# Convention: `meta { name: <operationId> }` in each .bru file.
+# Convention: the .bru FILE NAME (without .bru) equals the operationId, e.g. delete_account.bru.
+# `meta { name: ... }` is only the display name in Bruno and can be anything readable.
 # Baseline file: one operationId per line (legacy endpoints exempt from the check).
 # BRUNO_REQUIRE_ASSERT: true = fail if request has no assert/tests block,
 #                       warn (default) = print warning only, false = skip.
@@ -30,14 +31,10 @@ fi
 expected=$(jq -r --arg m "$METHODS" '.paths[] | to_entries[] | select(.key|test($m))
   | .value.operationId // empty' "$SPEC" | sort -u)
 
-# 2) map Bruno request name -> file
-bru_name() {
-  awk '/^meta[[:space:]]*\{/{m=1;next} m&&/^\}/{exit}
-       m&&/^[[:space:]]*name:/{sub(/^[[:space:]]*name:[[:space:]]*/,"");sub(/[[:space:]]+$/,"");print;exit}' "$1"
-}
+# 2) map Bruno request file name (without .bru) -> file
 declare -A FILE_OF
 while IFS= read -r f; do
-  n=$(bru_name "$f"); [ -n "$n" ] && FILE_OF["$n"]="$f"
+  n=$(basename "$f" .bru); FILE_OF["$n"]="$f"
 done < <(find "$DIR" -name '*.bru' ! -name folder.bru ! -name collection.bru)
 
 baseline=""
@@ -60,7 +57,7 @@ done <<<"$expected"
 if [ ${#missing[@]} -gt 0 ]; then
   echo "ERROR: ${#missing[@]} operation(s) have no Bruno request in $DIR:"
   printf '  - %s\n' "${missing[@]}"
-  echo "  Add a .bru file with 'meta { name: <operationId> }', or (legacy only) list it in the baseline file."
+  echo "  Add <operationId>.bru (the file name must equal the operationId), or (legacy only) list it in the baseline file."
   fail=1
 fi
 
@@ -71,7 +68,7 @@ fi
 
 # 3) informational: stale requests, baseline entries that can be removed
 for n in "${!FILE_OF[@]}"; do
-  grep -qxF "$n" <<<"$expected" || echo "WARN: Bruno request '$n' (${FILE_OF[$n]}) matches no operationId in spec (stale?)"
+  grep -qxF "$n" <<<"$expected" || echo "WARN: Bruno request '$n' (${FILE_OF[$n]}) has a file name that matches no operationId in spec (stale or misnamed?)"
 done
 while IFS= read -r b; do
   [ -z "$b" ] && continue

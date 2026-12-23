@@ -11,16 +11,17 @@ for d in $services; do
   if ! grep -qE "^/${d}/[[:space:]]+@" CODEOWNERS; then
     echo "ERROR: no CODEOWNERS entry for /$d/"; fail=1
   fi
-  # every request needs meta.name, and names must be unique inside the service folder
+  # file name = operationId, so it must be unique inside the service folder (also across sub-folders)
+  # every request still needs a meta name (Bruno shows it in the sidebar); it may be any readable text
   names=""
   while IFS= read -r f; do
     n=$(awk '/^meta[[:space:]]*\{/{m=1;next} m&&/^\}/{exit}
              m&&/^[[:space:]]*name:/{sub(/^[[:space:]]*name:[[:space:]]*/,"");sub(/[[:space:]]+$/,"");print;exit}' "$f")
-    [ -z "$n" ] && { echo "ERROR: $f has no meta name"; fail=1; continue; }
-    names+="$n"$'\n'
+    [ -z "$n" ] && { echo "ERROR: $f has no meta name"; fail=1; }
+    names+="$(basename "$f" .bru)"$'\n'
   done < <(find "$d" -name '*.bru' ! -name folder.bru ! -name collection.bru)
   dups=$(printf '%s' "$names" | sort | uniq -d)
-  [ -n "$dups" ] && { echo "ERROR: duplicate request names in $d:"; echo "$dups" | sed 's/^/  - /'; fail=1; }
+  [ -n "$dups" ] && { echo "ERROR: duplicate request file names in $d:"; echo "$dups" | sed 's/^/  - /'; fail=1; }
 done
 
 # never commit tokens / secrets
